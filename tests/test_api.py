@@ -213,6 +213,19 @@ def test_generate_calendar_api_gemini_failure():
     assert "detail" in data
 
 
+def test_generate_calendar_api_missing_api_key_configuration():
+    from app.core.llm_client import GeminiClient
+
+    service = ContentCalendarService(repository=FakeRepo(), gemini_client=GeminiClient(api_key=""))
+    app.dependency_overrides[get_calendar_service] = lambda: service
+    app.dependency_overrides[get_db] = lambda: (yield None)
+    client = TestClient(app)
+
+    resp = client.post("/api/calendar/generate", json=_valid_payload())
+    assert resp.status_code == 503
+    assert "gemini_api_key" in resp.json()["detail"].lower()
+
+
 def test_dashboard_page_renders():
     # dashboard uses DB session directly; override get_db and make repo work via dependency? 
     # easier to override get_db with a fake session-like object using a monkeypatch approach.
