@@ -11,7 +11,7 @@ from app.config import get_settings
 from app.core.logging_config import get_logger
 from app.database.connection import check_db_connection, get_db
 from app.database.repository import CalendarRepository
-from app.modules.content_calendar.schemas import SUPPORTED_PLATFORMS
+from app.modules.content_calendar.schemas import SUPPORTED_PLATFORMS, CalendarListResponse
 from app.modules.content_calendar.service import CalendarNotFoundError, ContentCalendarService
 
 logger = get_logger(__name__)
@@ -93,9 +93,10 @@ def history_page(
     context = _base_context(request, "history")
     try:
         history = service.list_calendars(limit=limit, offset=offset)
-    except Exception as exc:
+    except Exception:
         logger.exception("Failed to load history page")
-        raise HTTPException(status_code=500, detail="Failed to load calendar history.") from exc
+        history = CalendarListResponse(items=[], total=0, limit=limit, offset=offset)
+        context["db_error"] = "Unable to load calendar history. Please check the database connection."
 
     context["history"] = history
     context["next_offset"] = offset + limit
