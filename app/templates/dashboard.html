@@ -1,0 +1,463 @@
+﻿{% extends "base.html" %}
+{% block title %}Dashboard | {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="page-eyebrow"><i class="bi bi-stars"></i> AI-Powered Marketing Workspace</p>
+    <h1 class="page-title">Plan smarter. Create better. Grow faster.</h1>
+    <p class="page-subtitle">Generate a tailored social media content calendar powered by Gemini AI, built around your business goals.</p>
+  </div>
+  <div class="page-header-meta">
+    <span class="meta-badge"><i class="bi bi-lightning-charge-fill"></i> Day 1: Content Calendar</span>
+  </div>
+</div>
+
+{% if db_error %}
+<div class="alert-banner alert-banner-error">
+  <i class="bi bi-exclamation-triangle-fill"></i>
+  <span>{{ db_error }}</span>
+</div>
+{% endif %}
+
+<!-- Stats -->
+<section class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon stat-icon-purple"><i class="bi bi-calendar2-check"></i></div>
+    <div class="stat-body">
+      <p class="stat-label">Total Calendars Generated</p>
+      <p class="stat-value" id="statCalendars">{{ total_calendars }}</p>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon stat-icon-teal"><i class="bi bi-briefcase"></i></div>
+    <div class="stat-body">
+      <p class="stat-label">Total Business Profiles</p>
+      <p class="stat-value" id="statProfiles">{{ total_profiles }}</p>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon stat-icon-amber"><i class="bi bi-activity"></i></div>
+    <div class="stat-body">
+      <p class="stat-label">Recent Calendar Activity</p>
+      <p class="stat-value stat-value-sm" id="statRecent">
+        {% if recent_calendars %}
+          {{ recent_calendars[0].created_at.strftime('%b %d, %Y %H:%M') }}
+        {% else %}
+          No activity yet
+        {% endif %}
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- Generator + Tips -->
+<section class="workspace-grid" id="generator">
+  <div class="panel panel-form">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title"><i class="bi bi-magic"></i> Generate Content Calendar</h2>
+        <p class="panel-subtitle">Fill in your business details and let AI plan your content schedule.</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div id="formAlert" class="form-alert" style="display:none;"></div>
+
+      <form id="calendarForm" novalidate>
+        <div class="form-section-label">Business details</div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="business_name" class="form-label">Business Name <span class="req">*</span></label>
+            <input type="text" class="form-control" id="business_name" name="business_name" placeholder="e.g., Urban Brew Cafe" required maxlength="150">
+          </div>
+          <div class="col-md-6">
+            <label for="target_audience" class="form-label">Target Audience <span class="req">*</span></label>
+            <input type="text" class="form-control" id="target_audience" name="target_audience" placeholder="e.g., Students and working professionals aged 18–35" required maxlength="255">
+          </div>
+          <div class="col-12">
+            <label for="business_description" class="form-label">Business Description / Niche <span class="req">*</span></label>
+            <textarea class="form-control" id="business_description" name="business_description" rows="3" placeholder="Describe what your business offers, what makes it unique, and your niche..." required maxlength="2000"></textarea>
+            <div class="field-hint">The more specific you are, the better the calendar.</div>
+          </div>
+        </div>
+
+        <div class="form-section-label mt-4">Campaign settings</div>
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="platform" class="form-label">Social Media Platform <span class="req">*</span></label>
+            <select class="form-select" id="platform" name="platform" required>
+              <option value="" disabled selected>Select a platform</option>
+              {% for p in supported_platforms %}
+              <option value="{{ p }}">{{ p }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="marketing_goal" class="form-label">Marketing Goal <span class="req">*</span></label>
+            <input type="text" class="form-control" id="marketing_goal" name="marketing_goal" placeholder="e.g., Increase local awareness and store visits" required maxlength="255">
+          </div>
+          <div class="col-md-4">
+            <label for="start_date" class="form-label">Start Date <span class="req">*</span></label>
+            <input type="date" class="form-control" id="start_date" name="start_date" required>
+          </div>
+          <div class="col-md-4">
+            <label for="end_date" class="form-label">End Date <span class="req">*</span></label>
+            <input type="date" class="form-control" id="end_date" name="end_date" required>
+          </div>
+          <div class="col-md-4">
+            <label for="posting_frequency" class="form-label">Posting Frequency (per week) <span class="req">*</span></label>
+            <select class="form-select" id="posting_frequency" name="posting_frequency" required>
+              <option value="1">1 post / week</option>
+              <option value="2">2 posts / week</option>
+              <option value="3">3 posts / week</option>
+              <option value="4">4 posts / week</option>
+              <option value="5" selected>5 posts / week</option>
+              <option value="6">6 posts / week</option>
+              <option value="7">7 posts / week (daily)</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="brand_tone" class="form-label">Brand Tone <span class="req">*</span></label>
+            <select class="form-select" id="brand_tone" name="brand_tone" required>
+              <option value="" disabled selected>Select a tone</option>
+              <option value="Friendly and youthful">Friendly and youthful</option>
+              <option value="Professional">Professional</option>
+              <option value="Witty">Witty</option>
+              <option value="Inspirational">Inspirational</option>
+              <option value="Bold">Bold</option>
+              <option value="Empathetic">Empathetic</option>
+              <option value="Informative">Informative</option>
+              <option value="Playful">Playful</option>
+              <option value="Luxury">Luxury</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="special_focus" class="form-label">Special Focus / Campaign <span class="opt">(optional)</span></label>
+            <input type="text" class="form-control" id="special_focus" name="special_focus" placeholder="e.g., New cold coffee menu launch" maxlength="255">
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn-primary-app" id="generateBtn">
+            <span class="btn-icon"><i class="bi bi-stars"></i></span>
+            <span class="btn-label">Generate Content Calendar</span>
+            <span class="btn-spinner" style="display:none;"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Generating...</span>
+          </button>
+          <button type="button" class="btn-ghost-app" id="resetBtn">Clear form</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="panel panel-tips">
+    <div class="panel-header">
+      <div>
+        <h2 class="panel-title"><i class="bi bi-lightbulb"></i> Tips for better results</h2>
+        <p class="panel-subtitle">Help the AI understand your brand.</p>
+      </div>
+    </div>
+    <div class="panel-body">
+      <ul class="tips-list">
+        <li class="tip-item">
+          <span class="tip-icon"><i class="bi bi-bullseye"></i></span>
+          <div>
+            <strong>Be specific about your niche</strong>
+            <p>Mention what you sell, who you serve, and what makes you different.</p>
+          </div>
+        </li>
+        <li class="tip-item">
+          <span class="tip-icon"><i class="bi bi-people"></i></span>
+          <div>
+            <strong>Define your audience clearly</strong>
+            <p>Include age range, interests, or profession for more relevant ideas.</p>
+          </div>
+        </li>
+        <li class="tip-item">
+          <span class="tip-icon"><i class="bi bi-megaphone"></i></span>
+          <div>
+            <strong>Set a concrete goal</strong>
+            <p>Goals like "drive store visits" or "launch a new product" guide the content mix.</p>
+          </div>
+        </li>
+        <li class="tip-item">
+          <span class="tip-icon"><i class="bi bi-palette"></i></span>
+          <div>
+            <strong>Match the tone to your brand</strong>
+            <p>The tone shapes captions and CTAs so they feel authentic.</p>
+          </div>
+        </li>
+      </ul>
+
+      <div class="tips-divider"></div>
+      <div class="tips-note">
+        <div class="tips-note-icon"><i class="bi bi-info-circle"></i></div>
+        <div>
+          <strong>Powered by Gemini</strong>
+          <p>Each calendar is generated in real time by Google Gemini based on your inputs and saved to your MySQL database.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Results -->
+<section class="panel panel-results" id="resultsSection" style="display:none;">
+  <div class="panel-header panel-header-row">
+    <div>
+      <h2 class="panel-title"><i class="bi bi-table"></i> Generated Content Calendar</h2>
+      <p class="panel-subtitle" id="resultsSubtitle">Your AI-generated posting plan is ready.</p>
+    </div>
+    <div class="panel-header-actions">
+      <a href="#" id="viewSavedLink" class="btn-secondary-app" style="display:none;">
+        <i class="bi bi-box-arrow-up-right"></i> View saved calendar
+      </a>
+    </div>
+  </div>
+  <div class="panel-body">
+    <div class="result-meta" id="resultMeta"></div>
+    <div class="table-responsive">
+      <table class="calendar-table" id="resultsTable">
+        <thead>
+          <tr>
+            <th style="width: 110px;">Date</th>
+            <th>Topic</th>
+            <th style="width: 110px;">Format</th>
+            <th>Content Pillar</th>
+            <th>Objective</th>
+            <th>Caption Idea</th>
+            <th>CTA</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody">
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Recent history -->
+<section class="panel">
+  <div class="panel-header panel-header-row">
+    <div>
+      <h2 class="panel-title"><i class="bi bi-clock-history"></i> Recent Calendars</h2>
+      <p class="panel-subtitle">Your latest generated calendars, pulled from the database.</p>
+    </div>
+    <div class="panel-header-actions">
+      <a href="/history" class="btn-secondary-app"><i class="bi bi-arrow-right"></i> View all</a>
+    </div>
+  </div>
+  <div class="panel-body">
+    {% if recent_calendars %}
+    <div class="table-responsive">
+      <table class="calendar-table">
+        <thead>
+          <tr>
+            <th>Business</th>
+            <th>Platform</th>
+            <th>Date Range</th>
+            <th>Goal</th>
+            <th>Created</th>
+            <th style="width: 100px;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cal in recent_calendars %}
+          <tr>
+            <td class="td-strong">{{ cal.business.business_name if cal.business else '—' }}</td>
+            <td><span class="platform-pill platform-{{ cal.platform|lower|replace(' ', '-')|replace('(', '')|replace(')', '') }}">{{ cal.platform }}</span></td>
+            <td>{{ cal.start_date.strftime('%b %d, %Y') }} – {{ cal.end_date.strftime('%b %d, %Y') }}</td>
+            <td class="td-muted">{{ cal.marketing_goal }}</td>
+            <td class="td-muted">{{ cal.created_at.strftime('%b %d, %Y %H:%M') }}</td>
+            <td><a class="table-link" href="/calendar/{{ cal.id }}">View <i class="bi bi-arrow-right-short"></i></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="bi bi-calendar2-plus"></i></div>
+      <h3>No calendars yet</h3>
+      <p>Generate your first content calendar using the form above. It will appear here once saved.</p>
+      <a href="#generator" class="btn-secondary-app">Create your first calendar</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const form = document.getElementById('calendarForm');
+  const btn = document.getElementById('generateBtn');
+  const btnLabel = btn.querySelector('.btn-label');
+  const btnIcon = btn.querySelector('.btn-icon');
+  const btnSpinner = btn.querySelector('.btn-spinner');
+  const alertBox = document.getElementById('formAlert');
+  const resultsSection = document.getElementById('resultsSection');
+  const resultsBody = document.getElementById('resultsBody');
+  const resultMeta = document.getElementById('resultMeta');
+  const viewSavedLink = document.getElementById('viewSavedLink');
+  const resetBtn = document.getElementById('resetBtn');
+
+  // Default dates: today -> +13 days
+  const today = new Date();
+  const end = new Date(today);
+  end.setDate(end.getDate() + 13);
+  const fmt = (d) => d.toISOString().slice(0, 10);
+  const startInput = document.getElementById('start_date');
+  const endInput = document.getElementById('end_date');
+  if (!startInput.value) startInput.value = fmt(today);
+  if (!endInput.value) endInput.value = fmt(end);
+
+  function showAlert(type, message) {
+    alertBox.className = 'form-alert ' + (type === 'error' ? 'form-alert-error' : 'form-alert-success');
+    alertBox.innerHTML = '<i class="bi ' + (type === 'error' ? 'bi-exclamation-octagon-fill' : 'bi-check-circle-fill') + '"></i><span>' + escapeHtml(message) + '</span>';
+    alertBox.style.display = 'flex';
+    alertBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  function clearAlert() {
+    alertBox.style.display = 'none';
+    alertBox.innerHTML = '';
+  }
+  function setLoading(loading) {
+    btn.disabled = loading;
+    btnLabel.style.display = loading ? 'none' : 'inline';
+    btnIcon.style.display = loading ? 'none' : 'inline-flex';
+    btnSpinner.style.display = loading ? 'inline-flex' : 'none';
+    form.classList.toggle('form-loading', loading);
+  }
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+  function formatBadge(format) {
+    const slug = String(format).toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    return '<span class="format-badge format-' + slug + '">' + escapeHtml(format) + '</span>';
+  }
+  function formatDate(iso) {
+    try {
+      const d = new Date(iso + 'T00:00:00');
+      return d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+    } catch (e) { return iso; }
+  }
+
+  function renderCalendar(data) {
+    const cal = data.calendar;
+    const entries = (cal.generated_calendar && cal.generated_calendar.calendar) ? cal.generated_calendar.calendar : [];
+    resultMeta.innerHTML = ''
+      + '<div class="meta-chip"><span class="meta-label">Business</span><span class="meta-value">' + escapeHtml(cal.business_name) + '</span></div>'
+      + '<div class="meta-chip"><span class="meta-label">Platform</span><span class="meta-value">' + escapeHtml(cal.platform) + '</span></div>'
+      + '<div class="meta-chip"><span class="meta-label">Goal</span><span class="meta-value">' + escapeHtml(cal.marketing_goal) + '</span></div>'
+      + '<div class="meta-chip"><span class="meta-label">Date range</span><span class="meta-value">' + escapeHtml(formatDate(cal.start_date)) + ' – ' + escapeHtml(formatDate(cal.end_date)) + '</span></div>'
+      + '<div class="meta-chip"><span class="meta-label">Posts</span><span class="meta-value">' + entries.length + ' entries</span></div>';
+
+    resultsBody.innerHTML = entries.map(function (entry) {
+      return '<tr>'
+        + '<td class="td-date">' + escapeHtml(formatDate(entry.date)) + '</td>'
+        + '<td class="td-strong">' + escapeHtml(entry.topic) + '</td>'
+        + '<td>' + formatBadge(entry.format) + '</td>'
+        + '<td><span class="pillar-pill">' + escapeHtml(entry.content_pillar) + '</span></td>'
+        + '<td class="td-muted">' + escapeHtml(entry.objective) + '</td>'
+        + '<td class="td-caption">' + escapeHtml(entry.caption_idea) + '</td>'
+        + '<td class="td-cta">' + escapeHtml(entry.cta) + '</td>'
+        + '</tr>';
+    }).join('');
+
+    viewSavedLink.href = '/calendar/' + data.id;
+    viewSavedLink.style.display = 'inline-flex';
+    resultsSection.style.display = 'block';
+    document.getElementById('resultsSubtitle').textContent = 'Calendar #' + data.id + ' was generated and saved to the database.';
+    resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function collectPayload() {
+    return {
+      business_name: document.getElementById('business_name').value.trim(),
+      business_description: document.getElementById('business_description').value.trim(),
+      target_audience: document.getElementById('target_audience').value.trim(),
+      platform: document.getElementById('platform').value,
+      marketing_goal: document.getElementById('marketing_goal').value.trim(),
+      start_date: document.getElementById('start_date').value,
+      end_date: document.getElementById('end_date').value,
+      posting_frequency: parseInt(document.getElementById('posting_frequency').value, 10),
+      brand_tone: document.getElementById('brand_tone').value,
+      special_focus: document.getElementById('special_focus').value.trim() || null
+    };
+  }
+
+  function validateClient(payload) {
+    const missing = [];
+    if (!payload.business_name) missing.push('Business name');
+    if (!payload.business_description) missing.push('Business description');
+    if (!payload.target_audience) missing.push('Target audience');
+    if (!payload.platform) missing.push('Platform');
+    if (!payload.marketing_goal) missing.push('Marketing goal');
+    if (!payload.start_date) missing.push('Start date');
+    if (!payload.end_date) missing.push('End date');
+    if (!payload.brand_tone) missing.push('Brand tone');
+    if (missing.length) return missing.join(', ') + ' is required.';
+    if (payload.business_name.length < 2) return 'Business name must be at least 2 characters.';
+    if (payload.business_description.length < 10) return 'Business description must be at least 10 characters.';
+    if (payload.end_date < payload.start_date) return 'End date must not be earlier than start date.';
+    const start = new Date(payload.start_date + 'T00:00:00');
+    const end = new Date(payload.end_date + 'T00:00:00');
+    const days = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
+    if (days > 60) return 'Date range is too long. Please choose up to 60 days.';
+    if (!payload.posting_frequency || payload.posting_frequency < 1 || payload.posting_frequency > 14) return 'Posting frequency must be between 1 and 14.';
+    return null;
+  }
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    clearAlert();
+    const payload = collectPayload();
+    const err = validateClient(payload);
+    if (err) { showAlert('error', err); return; }
+
+    setLoading(true);
+    try {
+      const res = await fetch('/api/calendar/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        let msg = data.detail || 'Failed to generate calendar.';
+        if (Array.isArray(data.detail)) {
+          msg = data.detail.map(d => (d.msg || d.message || JSON.stringify(d))).join(' ');
+        }
+        throw new Error(msg);
+      }
+      showAlert('success', data.message || 'Calendar generated successfully.');
+      renderCalendar(data);
+
+      // Update stats (simple increment)
+      const statCal = document.getElementById('statCalendars');
+      const statProf = document.getElementById('statProfiles');
+      if (statCal) statCal.textContent = String(parseInt(statCal.textContent || '0', 10) + 1);
+      if (statProf) statProf.textContent = String(parseInt(statProf.textContent || '0', 10) + 1);
+      const statRecent = document.getElementById('statRecent');
+      if (statRecent) statRecent.textContent = 'Just now';
+    } catch (error) {
+      showAlert('error', error.message || 'Something went wrong. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  });
+
+  resetBtn.addEventListener('click', function () {
+    form.reset();
+    startInput.value = fmt(today);
+    endInput.value = fmt(end);
+    clearAlert();
+  });
+})();
+</script>
+{% endblock %}

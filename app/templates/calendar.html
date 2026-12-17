@@ -1,0 +1,111 @@
+﻿{% extends "base.html" %}
+{% block title %}Calendar #{{ calendar.id }} | {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header page-header-row">
+  <div>
+    <p class="page-eyebrow"><a class="breadcrumb-link" href="/history"><i class="bi bi-arrow-left"></i> Back to history</a></p>
+    <h1 class="page-title">Content Calendar <span class="title-accent">#{{ calendar.id }}</span></h1>
+    <p class="page-subtitle">Saved calendar for <strong>{{ calendar.business_name }}</strong> on {{ calendar.platform }}.</p>
+  </div>
+  <div class="page-header-meta">
+    <span class="meta-badge"><i class="bi bi-calendar2-check"></i> {{ calendar.generated_calendar.get('calendar', [])|length }} posts</span>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title"><i class="bi bi-info-circle"></i> Calendar Details</h2>
+      <p class="panel-subtitle">Generation inputs and metadata.</p>
+    </div>
+  </div>
+  <div class="panel-body">
+    <div class="detail-grid">
+      <div class="detail-item">
+        <span class="detail-label">Business Name</span>
+        <span class="detail-value">{{ calendar.business_name }}</span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-label">Platform</span>
+        <span class="detail-value"><span class="platform-pill platform-{{ calendar.platform|lower|replace(' ', '-')|replace('(', '')|replace(')', '') }}">{{ calendar.platform }}</span></span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-label">Marketing Goal</span>
+        <span class="detail-value">{{ calendar.marketing_goal }}</span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-label">Date Range</span>
+        <span class="detail-value">{{ calendar.start_date.strftime('%b %d, %Y') }} – {{ calendar.end_date.strftime('%b %d, %Y') }}</span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-label">Posting Frequency</span>
+        <span class="detail-value">{{ calendar.posting_frequency }} posts / week</span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-label">Special Focus</span>
+        <span class="detail-value">{{ calendar.optional_focus or '—' }}</span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-label">Created At</span>
+        <span class="detail-value">{{ calendar.created_at.strftime('%B %d, %Y at %H:%M') }}</span>
+      </div>
+      <div class="detail-item">
+        <span class="detail-label">Calendar ID</span>
+        <span class="detail-value">#{{ calendar.id }}</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header panel-header-row">
+    <div>
+      <h2 class="panel-title"><i class="bi bi-table"></i> Calendar Entries</h2>
+      <p class="panel-subtitle">AI-generated content plan for the selected period.</p>
+    </div>
+  </div>
+  <div class="panel-body">
+    {% set entries = calendar.generated_calendar.get('calendar', []) %}
+    {% if entries %}
+    <div class="table-responsive">
+      <table class="calendar-table">
+        <thead>
+          <tr>
+            <th style="width: 110px;">Date</th>
+            <th>Topic</th>
+            <th style="width: 110px;">Format</th>
+            <th>Content Pillar</th>
+            <th>Objective</th>
+            <th>Caption Idea</th>
+            <th>CTA</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for entry in entries %}
+          <tr>
+            <td class="td-date">{{ entry.date }}</td>
+            <td class="td-strong">{{ entry.topic }}</td>
+            <td>
+              {% set fmt = entry.format|lower|replace(' ', '-') %}
+              <span class="format-badge format-{{ fmt }}">{{ entry.format }}</span>
+            </td>
+            <td><span class="pillar-pill">{{ entry.content_pillar }}</span></td>
+            <td class="td-muted">{{ entry.objective }}</td>
+            <td class="td-caption">{{ entry.caption_idea }}</td>
+            <td class="td-cta">{{ entry.cta }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="bi bi-exclamation-circle"></i></div>
+      <h3>No entries found</h3>
+      <p>This calendar record does not contain any entries.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,87 @@
+﻿{% extends "base.html" %}
+{% block title %}Calendar History | {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header page-header-row">
+  <div>
+    <p class="page-eyebrow"><i class="bi bi-clock-history"></i> Saved records</p>
+    <h1 class="page-title">Calendar History</h1>
+    <p class="page-subtitle">Browse previously generated content calendars stored in your database.</p>
+  </div>
+  <div class="page-header-meta">
+    <span class="meta-badge"><i class="bi bi-database"></i> {{ history.total }} total</span>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-header panel-header-row">
+    <div>
+      <h2 class="panel-title"><i class="bi bi-journal-text"></i> All Generated Calendars</h2>
+      <p class="panel-subtitle">Showing {{ history.items|length }} of {{ history.total }} records.</p>
+    </div>
+    <div class="panel-header-actions">
+      <a href="/" class="btn-primary-app btn-sm-app"><i class="bi bi-plus-lg"></i> New calendar</a>
+    </div>
+  </div>
+  <div class="panel-body">
+    {% if history.items %}
+    <div class="table-responsive">
+      <table class="calendar-table">
+        <thead>
+          <tr>
+            <th style="width:70px;">ID</th>
+            <th>Business</th>
+            <th>Platform</th>
+            <th>Date Range</th>
+            <th>Frequency</th>
+            <th>Goal</th>
+            <th>Created</th>
+            <th style="width: 100px;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cal in history.items %}
+          <tr>
+            <td class="td-muted">#{{ cal.id }}</td>
+            <td class="td-strong">{{ cal.business_name }}</td>
+            <td><span class="platform-pill platform-{{ cal.platform|lower|replace(' ', '-')|replace('(', '')|replace(')', '') }}">{{ cal.platform }}</span></td>
+            <td>{{ cal.start_date.strftime('%b %d, %Y') }} – {{ cal.end_date.strftime('%b %d, %Y') }}</td>
+            <td class="td-muted">{{ cal.posting_frequency }}/week</td>
+            <td class="td-muted">{{ cal.marketing_goal }}</td>
+            <td class="td-muted">{{ cal.created_at.strftime('%b %d, %Y %H:%M') }}</td>
+            <td><a class="table-link" href="/calendar/{{ cal.id }}">View <i class="bi bi-arrow-right-short"></i></a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="pagination-bar">
+      <div class="pagination-info">
+        Showing {{ history.offset + 1 }}–{{ history.offset + history.items|length }} of {{ history.total }}
+      </div>
+      <div class="pagination-actions">
+        {% if history.offset > 0 %}
+        <a class="btn-secondary-app btn-sm-app" href="/history?limit={{ history.limit }}&offset={{ prev_offset }}"><i class="bi bi-chevron-left"></i> Previous</a>
+        {% else %}
+        <span class="btn-secondary-app btn-sm-app btn-disabled"><i class="bi bi-chevron-left"></i> Previous</span>
+        {% endif %}
+
+        {% if (history.offset + history.limit) < history.total %}
+        <a class="btn-secondary-app btn-sm-app" href="/history?limit={{ history.limit }}&offset={{ next_offset }}">Next <i class="bi bi-chevron-right"></i></a>
+        {% else %}
+        <span class="btn-secondary-app btn-sm-app btn-disabled">Next <i class="bi bi-chevron-right"></i></span>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <div class="empty-icon"><i class="bi bi-calendar2-plus"></i></div>
+      <h3>No calendar history yet</h3>
+      <p>Once you generate a content calendar, it will be saved here for future reference.</p>
+      <a href="/" class="btn-primary-app btn-sm-app"><i class="bi bi-stars"></i> Generate your first calendar</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

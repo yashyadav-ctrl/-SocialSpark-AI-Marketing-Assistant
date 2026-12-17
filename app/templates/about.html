@@ -1,0 +1,98 @@
+﻿{% extends "base.html" %}
+{% block title %}About | {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <p class="page-eyebrow"><i class="bi bi-info-circle"></i> Project overview</p>
+    <h1 class="page-title">About This Project</h1>
+    <p class="page-subtitle">AI-Powered Social Media Marketing Assistant — a modular FastAPI application for planning and generating marketing content.</p>
+  </div>
+  <div class="page-header-meta">
+    <span class="meta-badge"><i class="bi bi-layers"></i> Day 1 Prototype</span>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title"><i class="bi bi-bullseye"></i> What This App Does</h2>
+      <p class="panel-subtitle">Day 1 focuses on the foundation and the Content Calendar Generator.</p>
+    </div>
+  </div>
+  <div class="panel-body">
+    <div class="about-grid">
+      <div class="about-card">
+        <div class="about-card-icon"><i class="bi bi-calendar2-week"></i></div>
+        <h3>Content Calendar Generator</h3>
+        <p>Enter your business details, audience, platform, goal, and date range. Gemini AI generates a structured posting plan with topics, formats, pillars, objectives, caption ideas, and CTAs.</p>
+      </div>
+      <div class="about-card">
+        <div class="about-card-icon"><i class="bi bi-database-check"></i></div>
+        <h3>MySQL Persistence</h3>
+        <p>Business profiles and generated calendars are stored in MySQL using SQLAlchemy, so you can revisit and review past plans anytime.</p>
+      </div>
+      <div class="about-card">
+        <div class="about-card-icon"><i class="bi bi-window-sidebar"></i></div>
+        <h3>Professional Dashboard</h3>
+        <p>A clean Jinja2 + HTML/CSS dashboard provides a real workflow: generate calendars, view results, and browse history.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title"><i class="bi bi-stack"></i> Technology Stack</h2>
+      <p class="panel-subtitle">Built with the required Day 1 stack.</p>
+    </div>
+  </div>
+  <div class="panel-body">
+    <div class="stack-list">
+      <div class="stack-item"><span class="stack-key">Backend</span><span class="stack-val">FastAPI (Python)</span></div>
+      <div class="stack-item"><span class="stack-key">Frontend</span><span class="stack-val">HTML5, CSS3, Jinja2, Bootstrap 5 (CDN)</span></div>
+      <div class="stack-item"><span class="stack-key">AI</span><span class="stack-val">Google Gemini API (google-genai SDK)</span></div>
+      <div class="stack-item"><span class="stack-key">Database</span><span class="stack-val">MySQL + SQLAlchemy + PyMySQL</span></div>
+      <div class="stack-item"><span class="stack-key">Validation</span><span class="stack-val">Pydantic</span></div>
+      <div class="stack-item"><span class="stack-key">Config</span><span class="stack-val">python-dotenv / pydantic-settings</span></div>
+      <div class="stack-item"><span class="stack-key">Package Manager</span><span class="stack-val">uv</span></div>
+      <div class="stack-item"><span class="stack-key">Testing</span><span class="stack-val">Pytest</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <div>
+      <h2 class="panel-title"><i class="bi bi-roadmap"></i> Roadmap</h2>
+      <p class="panel-subtitle">Planned next modules (not implemented on Day 1).</p>
+    </div>
+  </div>
+  <div class="panel-body">
+    <div class="roadmap">
+      <div class="roadmap-item done">
+        <div class="roadmap-badge">Day 1</div>
+        <div>
+          <h4>Foundation + Content Calendar Generator</h4>
+          <p>Project setup, MySQL integration, Gemini integration, dashboard, calendar generation, history, tests.</p>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-badge">Day 2</div>
+        <div>
+          <h4>Caption & Hashtag Generator + Sentiment Analysis</h4>
+          <p>AI caption/hashtag generation for posts and sentiment insights for audience feedback.</p>
+        </div>
+      </div>
+      <div class="roadmap-item">
+        <div class="roadmap-badge">Day 3</div>
+        <div>
+          <h4>Analytics & Optimization</h4>
+          <p>Performance insights, recommendations, and workflow refinements.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
