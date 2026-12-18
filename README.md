@@ -354,3 +354,5 @@ uv run uvicorn app.main:app --reload --port 8001
 
 - Do not commit `.env` or secrets.
 - The application is designed to be extended with additional modules under `app/modules/`.
+#   - S o c i a l S p a r k - A I - M a r k e t i n g - A s s i s t a n t  
+ 
