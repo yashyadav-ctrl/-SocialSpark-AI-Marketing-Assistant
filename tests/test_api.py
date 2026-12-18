@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
+from html.parser import HTMLParser
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
+import httpx
 from fastapi.testclient import TestClient
+from openai import AuthenticationError
 
-from app.main import app
-from app.database.connection import get_db
+from app.api.routes import dashboard as dashboard_routes
 from app.api.routes.calendar import get_calendar_service
+from app.core.llm_client import GroqClient
+from app.database.connection import get_db
+from app.main import app
+from app.modules.content_calendar.schemas import SUPPORTED_PLATFORMS
 from app.modules.content_calendar.service import ContentCalendarService
 
 
@@ -18,8 +27,6 @@ class FakeRepo:
         self._next = 1
 
     def save_calendar_with_profile(self, *, profile_data, calendar_data):
-        from types import SimpleNamespace
-
         cid = self._next
         self._next += 1
         business = SimpleNamespace(id=cid, **profile_data)
@@ -56,12 +63,54 @@ class FakeRepo:
         return self.list_calendars(limit=limit, offset=0)
 
 
-class FakeGemini:
-    def __init__(self, text):
-        self.text = text
+class _FakeDashboardStatsRepo:
+    def count_calendars(self):
+        return 0
 
-    def generate_text(self, prompt, **kwargs):
-        return self.text
+    def count_business_profiles(self):
+        return 0
+
+    def get_recent_calendars(self, limit=5):
+        return []
+
+
+class _PlatformSelectParser(HTMLParser):
+    """Extract the rendered platform dropdown and its option values."""
+
+    def __init__(self):
+        super().__init__()
+        self.in_platform_select = False
+        self.select_attrs = {}
+        self.options = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs_dict = dict(attrs)
+        if tag == "select" and attrs_dict.get("name") == "platform":
+            self.in_platform_select = True
+            self.select_attrs = attrs_dict
+        elif self.in_platform_select and tag == "option":
+            self.options.append(attrs_dict.get("value"))
+
+    def handle_endtag(self, tag):
+        if tag == "select" and self.in_platform_select:
+            self.in_platform_select = False
+
+
+def _rendered_dashboard_html() -> str:
+    """Render the dashboard without touching MySQL or external APIs."""
+    app.dependency_overrides[get_db] = lambda: (yield None)
+    with (
+        patch.object(dashboard_routes, "check_db_connection", return_value=(True, "ok")),
+        patch.object(dashboard_routes, "CalendarRepository", return_value=_FakeDashboardStatsRepo()),
+    ):
+        response = TestClient(app).get("/")
+    app.dependency_overrides.clear()
+    assert response.status_code == 200
+    return response.text
+
+
+def _mock_openai_response(text: str) -> SimpleNamespace:
+    return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=text))])
 
 
 def _valid_payload():
@@ -79,35 +128,51 @@ def _valid_payload():
     }
 
 
-def _gemini_json_for_payload(payload):
-    # 7 days, 3/week => 3 posts (ceil(1*3)=3)
+def _groq_json_for_payload(payload):
     import json
 
     dates = ["2026-12-18", "2026-12-21", "2026-12-24"]
     entries = []
     for i, d in enumerate(dates, start=1):
-        entries.append({
-            "date": d,
-            "topic": f"Topic {i}",
-            "format": ["Reel", "Image", "Carousel"][i - 1],
-            "content_pillar": "Brand Awareness",
-            "objective": f"Objective {i}",
-            "caption_idea": f"Caption idea {i} for the audience.",
-            "cta": "Visit us today",
-        })
-    return json.dumps({
-        "business_name": payload["business_name"],
-        "platform": payload["platform"],
-        "marketing_goal": payload["marketing_goal"],
-        "calendar": entries,
-    })
+        entries.append(
+            {
+                "date": d,
+                "topic": f"Topic {i}",
+                "format": ["Reel", "Image", "Carousel"][i - 1],
+                "content_pillar": "Brand Awareness",
+                "objective": f"Objective {i}",
+                "caption_idea": f"Caption idea {i} for the audience.",
+                "cta": "Visit us today",
+            }
+        )
+    return json.dumps(
+        {
+            "business_name": payload["business_name"],
+            "platform": payload["platform"],
+            "marketing_goal": payload["marketing_goal"],
+            "calendar": entries,
+        }
+    )
 
 
-def _make_client(repo=None, gemini_text=None):
+def _groq_client(text: str | None = None, exc: Exception | None = None) -> GroqClient:
+    """Create a GroqClient backed by a mocked OpenAI SDK client (no network calls)."""
+    mock_sdk_client = MagicMock()
+    create = mock_sdk_client.chat.completions.create
+    if exc is not None:
+        create.side_effect = exc
+    else:
+        create.return_value = _mock_openai_response(text or "{}")
+    return GroqClient(api_key="test-groq-key", client=mock_sdk_client)
+
+
+def _make_client(repo=None, groq_text=None):
     repo = repo or FakeRepo()
     payload = _valid_payload()
-    gemini = FakeGemini(gemini_text or _gemini_json_for_payload(payload))
-    service = ContentCalendarService(repository=repo, gemini_client=gemini)
+    service = ContentCalendarService(
+        repository=repo,
+        groq_client=_groq_client(groq_text or _groq_json_for_payload(payload)),
+    )
 
     def override_service():
         return service
@@ -131,7 +196,8 @@ def test_health_endpoint():
     data = resp.json()
     assert "status" in data
     assert "database" in data
-    assert "gemini" in data
+    assert "groq" in data
+    assert "configured" in data["groq"]
 
 
 def test_generate_calendar_api_success():
@@ -172,72 +238,101 @@ def test_get_calendar_api_not_found():
 
 
 def test_history_api():
-    client, _, _ = _make_client()
+    client = _make_client()[0]
     p = _valid_payload()
     client.post("/api/calendar/generate", json=p)
     p2 = _valid_payload()
     p2["business_name"] = "Second Biz"
-    # Need a service that can generate another response for different name; easiest recreate
-    repo = FakeRepo()
-    service = ContentCalendarService(repository=repo, gemini_client=FakeGemini(_gemini_json_for_payload(p)))
-    app.dependency_overrides[get_calendar_service] = lambda: service
-    app.dependency_overrides[get_db] = lambda: (yield None)
-    client2 = TestClient(app)
-    client2.post("/api/calendar/generate", json=p)
-    # second with different name but same response structure is fine for storage
-    client2.post("/api/calendar/generate", json=p2)
+    client.post("/api/calendar/generate", json=p2)
 
-    resp = client2.get("/api/history/calendars?limit=10&offset=0")
+    resp = client.get("/api/history/calendars?limit=10&offset=0")
     assert resp.status_code == 200
     data = resp.json()
     assert data["total"] == 2
     assert len(data["items"]) == 2
 
 
-def test_generate_calendar_api_gemini_failure():
+def test_generate_calendar_api_groq_authentication_failure():
     repo = FakeRepo()
-
-    class FailingGemini:
-        def generate_text(self, prompt, **kwargs):
-            from app.core.llm_client import GeminiAPIError
-            raise GeminiAPIError("Gemini API request failed.")
-
-    service = ContentCalendarService(repository=repo, gemini_client=FailingGemini())
+    request = httpx.Request(
+        "POST", "https://api.groq.com/openai/v1/chat/completions"
+    )
+    response = httpx.Response(401, request=request, json={"error": {"message": "invalid api key"}})
+    error = AuthenticationError("invalid api key", response=response, body=None)
+    service = ContentCalendarService(repository=repo, groq_client=_groq_client(exc=error))
     app.dependency_overrides[get_calendar_service] = lambda: service
     app.dependency_overrides[get_db] = lambda: (yield None)
     client = TestClient(app)
 
     resp = client.post("/api/calendar/generate", json=_valid_payload())
     assert resp.status_code in (500, 503)
-    data = resp.json()
-    assert "detail" in data
+    assert "detail" in resp.json()
+    assert repo.count_calendars() == 0
 
 
 def test_generate_calendar_api_missing_api_key_configuration():
-    from app.core.llm_client import GeminiClient
+    with patch("app.core.llm_client.get_settings") as get_settings:
+        get_settings.return_value = SimpleNamespace(
+            groq_api_key="",
+            groq_model="openai/gpt-oss-120b",
+            groq_request_timeout_seconds=60.0,
+        )
+        service = ContentCalendarService(repository=FakeRepo(), groq_client=GroqClient())
 
-    service = ContentCalendarService(repository=FakeRepo(), gemini_client=GeminiClient(api_key=""))
-    app.dependency_overrides[get_calendar_service] = lambda: service
-    app.dependency_overrides[get_db] = lambda: (yield None)
-    client = TestClient(app)
+        app.dependency_overrides[get_calendar_service] = lambda: service
+        app.dependency_overrides[get_db] = lambda: (yield None)
+        client = TestClient(app)
+        resp = client.post("/api/calendar/generate", json=_valid_payload())
 
-    resp = client.post("/api/calendar/generate", json=_valid_payload())
     assert resp.status_code == 503
-    assert "gemini_api_key" in resp.json()["detail"].lower()
+    assert "groq_api_key" in resp.json()["detail"].lower()
+
+
+def test_dashboard_platform_options_match_schema():
+    parser = _PlatformSelectParser()
+    parser.feed(_rendered_dashboard_html())
+
+    assert parser.select_attrs.get("name") == "platform"
+    assert [option for option in parser.options if option] == SUPPORTED_PLATFORMS
+
+
+def test_dashboard_js_reads_platform_from_form_field_name():
+    template = Path("app/templates/dashboard.html").read_text(encoding="utf-8")
+
+    assert "form.elements.namedItem(name)" in template
+    assert "platform: normalizePlatform(getFormValue('platform'))" in template
+    assert "body: JSON.stringify(payload)" in template
+
+
+def test_selecting_instagram_submits_valid_calendar_request():
+    parser = _PlatformSelectParser()
+    parser.feed(_rendered_dashboard_html())
+    instagram_options = [option for option in parser.options if option == "Instagram"]
+    assert len(instagram_options) == 1
+
+    selected_platform = instagram_options[0]
+    payload = _valid_payload()
+    payload["platform"] = selected_platform
+    client, repo, _ = _make_client(groq_text=_groq_json_for_payload(payload))
+
+    response = client.post("/api/calendar/generate", json=payload)
+
+    assert response.status_code == 201
+    assert response.json()["calendar"]["platform"] == "Instagram"
+    assert repo.count_calendars() == 1
 
 
 def test_dashboard_page_renders():
-    # dashboard uses DB session directly; override get_db and make repo work via dependency? 
-    # easier to override get_db with a fake session-like object using a monkeypatch approach.
-    # We'll use a simple fake session by overriding the route dependency indirectly.
-    from app.api.routes import dashboard as dashboard_routes
-
     class FakeSessionRepo:
-        def count_calendars(self): return 0
-        def count_business_profiles(self): return 0
-        def get_recent_calendars(self, limit=5): return []
+        def count_calendars(self):
+            return 0
 
-    # monkeypatch CalendarRepository used inside dashboard route
+        def count_business_profiles(self):
+            return 0
+
+        def get_recent_calendars(self, limit=5):
+            return []
+
     original_repo = dashboard_routes.CalendarRepository
     dashboard_routes.CalendarRepository = lambda db: FakeSessionRepo()
     app.dependency_overrides[get_db] = lambda: (yield None)

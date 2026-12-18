@@ -44,7 +44,7 @@ def generate_calendar(
     except CalendarGenerationError as exc:
         # Distinguish config vs upstream failure by message
         msg = str(exc)
-        status = 503 if "Gemini" in msg or "API" in msg else 500
+        status = 503 if "Groq" in msg or "API" in msg else 500
         if "not configured" in msg.lower() or "api_key" in msg.lower():
             status = 503
         raise HTTPException(status_code=status, detail=msg) from exc

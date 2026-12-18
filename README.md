@@ -1,6 +1,6 @@
 ﻿# AI-Powered Social Media Marketing Assistant (Day 1)
 
-A modular FastAPI web application that helps business owners and marketing professionals generate AI-powered social media content calendars using **Google Gemini** and store them in **MySQL**.
+A modular FastAPI web application that helps business owners and marketing professionals generate AI-powered social media content calendars using **Groq Cloud** and store them in **MySQL**.
 
 This repository contains the **Day 1** implementation: project foundation + **Module A: Content Calendar Generator**.
 
@@ -12,10 +12,10 @@ Day 1 delivers a working end-to-end prototype for generating and managing social
 
 - FastAPI backend with modular architecture
 - MySQL database integration (SQLAlchemy ORM)
-- Gemini API integration for real calendar generation
+- Groq Cloud API integration for real calendar generation
 - Jinja2 + HTML/CSS dashboard (no Streamlit, no frontend framework)
 - Calendar generation, validation, persistence, history, and detail views
-- Automated tests with mocked Gemini calls
+- Automated tests with mocked Groq-compatible OpenAI client calls
 
 > **Not included on Day 1 (planned for later):** Caption & Hashtag Generator, Sentiment Analysis, automatic social media publishing.
 
@@ -25,8 +25,9 @@ Day 1 delivers a working end-to-end prototype for generating and managing social
 
 - **Content Calendar Generator (Module A)**
   - Accepts real business inputs (name, niche, audience, platform, goal, date range, frequency, tone, optional campaign focus)
-  - Generates a structured content calendar using Google Gemini
-  - Validates Gemini JSON output before saving
+  - Supported platforms: Instagram, Facebook, LinkedIn, and X
+  - Generates a structured content calendar using Groq Cloud via the official OpenAI Python SDK
+  - Validates Groq JSON output before saving
   - Saves business profile + generated calendar to MySQL
 - **Dashboard UI (HTML/CSS/Jinja2)**
   - Professional SaaS-style layout with sidebar navigation
@@ -42,8 +43,9 @@ Day 1 delivers a working end-to-end prototype for generating and managing social
 - **Reliability & Safety**
   - Pydantic input/output validation
   - Centralized logging
-  - Graceful error handling (missing API key, Gemini errors, DB errors, malformed AI response)
+  - Graceful error handling (missing API key, Groq API errors, DB errors, malformed AI response)
   - No secrets hardcoded; environment-variable configuration
+  - No fake calendar data is generated when the API is unavailable
 
 ---
 
@@ -54,7 +56,7 @@ Day 1 delivers a working end-to-end prototype for generating and managing social
 | Programming language | Python 3.11 / 3.12 |
 | Backend | FastAPI |
 | Frontend | HTML5, CSS3, Jinja2 (Bootstrap 5 via CDN for layout utilities) |
-| Generative AI | Google Gemini API (`google-genai`) |
+| Generative AI | Groq Cloud API (official `openai` Python SDK, OpenAI-compatible endpoint) |
 | Database | MySQL |
 | ORM | SQLAlchemy |
 | DB Driver | PyMySQL |
@@ -71,7 +73,7 @@ The app follows a modular, layered structure:
 
 - **API layer** (`app/api/routes`): HTTP endpoints and request/response handling
 - **Service layer** (`app/modules/content_calendar/service.py`): business logic, prompt orchestration, AI response validation
-- **Core layer** (`app/core`): Gemini client, prompts, logging config
+- **Core layer** (`app/core`): Groq client, prompts, logging config
 - **Data layer** (`app/database`): SQLAlchemy engine/session, ORM models, repository
 - **UI layer** (`app/templates`, `app/static`): Jinja2 pages and CSS
 - **Schemas** (`app/modules/content_calendar/schemas.py`): Pydantic request/response models
@@ -80,76 +82,12 @@ This separation makes it straightforward to add Day 2 modules (Caption & Hashtag
 
 ---
 
-## Folder Structure
-
-```text
-social_media_assistant/
-│
-├── app/
-│   ├── __init__.py
-│   ├── main.py
-│   ├── config.py
-│   │
-│   ├── api/
-│   │   ├── __init__.py
-│   │   └── routes/
-│   │       ├── __init__.py
-│   │       ├── calendar.py
-│   │       └── dashboard.py
-│   │
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── prompts.py
-│   │   ├── llm_client.py
-│   │   └── logging_config.py
-│   │
-│   ├── modules/
-│   │   └── content_calendar/
-│   │       ├── __init__.py
-│   │       ├── service.py
-│   │       └── schemas.py
-│   │
-│   ├── database/
-│   │   ├── __init__.py
-│   │   ├── connection.py
-│   │   ├── models.py
-│   │   └── repository.py
-│   │
-│   ├── templates/
-│   │   ├── base.html
-│   │   ├── dashboard.html
-│   │   ├── calendar.html
-│   │   ├── history.html
-│   │   └── about.html
-│   │
-│   └── static/
-│       └── css/
-│           └── style.css
-│
-├── tests/
-│   ├── __init__.py
-│   ├── test_calendar.py
-│   └── test_api.py
-│
-├── data/
-│   ├── raw/
-│   └── processed/
-│
-├── .env.example
-├── .gitignore
-├── pyproject.toml
-├── README.md
-└── run.py
-```
-
----
-
 ## Prerequisites
 
 - **Python 3.11 or 3.12**
 - **uv** (Python package manager)
 - **MySQL Server** (local or remote)
-- A **Google Gemini API key** (for real calendar generation)
+- A **Groq Cloud API key** (for real calendar generation)
 
 ---
 
@@ -203,9 +141,10 @@ Copy-Item .env.example .env
 APP_ENV=development
 DEBUG=True
 
-# Gemini
-GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-2.0-flash
+# Groq Cloud
+GROQ_API_KEY=your_groq_api_key_here
+GROQ_MODEL=openai/gpt-oss-120b
+GROQ_REQUEST_TIMEOUT_SECONDS=60
 
 # MySQL
 DB_HOST=localhost
@@ -215,9 +154,25 @@ DB_PASSWORD=your_mysql_password
 DB_NAME=social_media_assistant_db
 ```
 
-### Gemini API key
-- Get a key from Google AI Studio and place it in `GEMINI_API_KEY`.
-- If the key is missing, the app will still start, but calendar generation will return a clear configuration error (no fake calendar data is generated).
+### Getting a Groq Cloud API key
+
+1. Go to the [Groq Console](https://console.groq.com/).
+2. Sign in (or create a Groq account).
+3. Open the API keys section and create a new API key.
+4. Copy the key immediately and store it securely.
+5. Put the key in `GROQ_API_KEY` in `.env`, then restart the app.
+
+`GROQ_MODEL` controls which Groq model is used. The default is `openai/gpt-oss-120b`.
+
+`GROQ_REQUEST_TIMEOUT_SECONDS` controls the request timeout (in seconds) for Groq API calls.
+
+The app talks to Groq's OpenAI-compatible endpoint at:
+
+```text
+https://api.groq.com/openai/v1
+```
+
+If the key is missing, the app will still start, but calendar generation will return a clear configuration error (no fake calendar data is generated).
 
 ---
 
@@ -229,7 +184,7 @@ From the project root (`D:\social_media`):
 uv sync --extra dev
 ```
 
-This creates/uses a virtual environment and installs runtime + dev dependencies.
+This creates/uses a virtual environment and installs runtime + dev dependencies, including the official `openai` SDK used for Groq API calls.
 
 ---
 
@@ -261,14 +216,14 @@ Open the dashboard:
 
 ### 2. Generate Content Calendar
 - **POST** `/api/calendar/generate`
-- **Purpose:** Validate input, generate a calendar via Gemini, validate the AI response, save to MySQL, return the saved result.
+- **Purpose:** Validate input, generate a calendar via Groq Cloud, validate the AI response, save to MySQL, return the saved result.
 - **Request body (JSON):**
 
 ```json
 {
   "business_name": "Urban Brew Cafe",
   "business_description": "Cafe serving coffee, desserts and breakfast.",
-  "target_audience": "Students and working professionals aged 18–35",
+  "target_audience": "Students and working professionals aged 18-35",
   "platform": "Instagram",
   "marketing_goal": "Increase local awareness and store visits",
   "start_date": "2026-12-18",
@@ -299,7 +254,7 @@ Open the dashboard:
 
 ### 7. Health Check
 - **GET** `/health`
-- **Purpose:** Check app status, DB connectivity, and Gemini configuration.
+- **Purpose:** Check app status, DB connectivity, and Groq configuration.
 
 ---
 
@@ -312,7 +267,7 @@ uv run pytest -q
 ```
 
 Notes:
-- Tests mock Gemini API calls (no real Gemini key required).
+- Tests mock the Groq-compatible OpenAI client (no real Groq key required) and make no real API calls.
 - Tests use mocked repository operations for automation so no external production database is required (the real app uses MySQL only).
 
 ---
@@ -333,8 +288,21 @@ The `.env` file and virtual environment are ignored by `.gitignore`.
 
 ## Troubleshooting
 
-### App starts but calendar generation fails with "GEMINI_API_KEY is not configured"
-- Add your Gemini API key to `.env` (`GEMINI_API_KEY=...`) and restart the app.
+### App starts but calendar generation fails with "GROQ_API_KEY is not configured"
+- Add your Groq API key to `.env` (`GROQ_API_KEY=...`) and restart the app.
+
+### "Groq API authentication failed"
+- Verify that `GROQ_API_KEY` is correct and has not been revoked.
+
+### "Groq API credits or quota are insufficient"
+- Check your Groq account billing/credits and available quota.
+
+### "Groq API rate limit exceeded"
+- Wait and retry. Reduce the number of simultaneous generation requests.
+
+### Timeout or connection errors
+- Increase `GROQ_REQUEST_TIMEOUT_SECONDS` in `.env` and restart the app.
+- Verify network access to `https://api.groq.com/openai/v1`.
 
 ### MySQL connection errors
 - Confirm MySQL is running.
@@ -352,7 +320,7 @@ The `.env` file and virtual environment are ignored by `.gitignore`.
 uv run uvicorn app.main:app --reload --port 8001
 ```
 
-### Gemini response errors / malformed JSON
+### Groq response errors / malformed JSON
 - The service validates AI output and retries once with a repair prompt.
 - If it still fails, the API returns a clear error and does not save malformed data.
 
@@ -363,7 +331,7 @@ uv run uvicorn app.main:app --reload --port 8001
 - Only the **Content Calendar Generator** module is implemented.
 - No user authentication/multi-user accounts.
 - No automatic posting to social media platforms.
-- Calendar quality depends on Gemini output and the clarity of user inputs.
+- Calendar quality depends on Groq output and the clarity of user inputs.
 - Local development setup assumes a reachable MySQL server.
 
 ---

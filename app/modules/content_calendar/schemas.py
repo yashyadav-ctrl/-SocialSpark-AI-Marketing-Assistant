@@ -7,7 +7,13 @@ from typing import Any, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-SUPPORTED_PLATFORMS = ["Instagram", "Facebook", "LinkedIn", "X (Twitter)"]
+SUPPORTED_PLATFORMS = ["Instagram", "Facebook", "LinkedIn", "X"]
+# Keep accepting the legacy label so previously saved inputs and bookmarks do not break.
+PLATFORM_ALIASES = {
+    "twitter": "X",
+    "x (twitter)": "X",
+    "x.com": "X",
+}
 SUPPORTED_TONES = [
     "Professional",
     "Friendly",
@@ -79,9 +85,18 @@ class CalendarGenerateRequest(BaseModel):
     @field_validator("platform")
     @classmethod
     def validate_platform(cls, v: str) -> str:
+        """Normalize UI/legacy labels to the one canonical platform value."""
+        if not isinstance(v, str):
+            raise ValueError("Platform must be a string.")
+
+        normalized = v.strip().casefold()
+        alias = PLATFORM_ALIASES.get(normalized)
+        if alias:
+            return alias
+
         # Case-insensitive match against supported platforms
         for p in SUPPORTED_PLATFORMS:
-            if v.lower() == p.lower():
+            if normalized == p.casefold():
                 return p
         raise ValueError(
             f"Unsupported platform '{v}'. Supported platforms: {', '.join(SUPPORTED_PLATFORMS)}."
@@ -153,7 +168,7 @@ class CalendarEntry(BaseModel):
 
 
 class CalendarResponse(BaseModel):
-    """Validated structure of the Gemini-generated calendar."""
+    """Validated structure of the Groq-generated calendar."""
 
     business_name: str
     platform: str

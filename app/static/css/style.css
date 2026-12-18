@@ -774,6 +774,7 @@ textarea.form-control { min-height: 100px; resize: vertical; }
 .platform-instagram { background: #fdf2f8; color: #be185d; }
 .platform-facebook { background: #eff6ff; color: #1d4ed8; }
 .platform-linkedin { background: #f0f7ff; color: #0a66c2; }
+.platform-x,
 .platform-x-twitter { background: #f3f4f6; color: #1f2937; }
 
 .format-badge {

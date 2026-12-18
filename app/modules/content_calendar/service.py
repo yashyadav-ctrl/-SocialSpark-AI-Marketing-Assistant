@@ -8,7 +8,7 @@ import re
 from datetime import date, timedelta
 from typing import Any, Dict, List
 
-from app.core.llm_client import GeminiAPIError, GeminiClient, GeminiConfigError, get_gemini_client
+from app.core.llm_client import GroqAPIError, GroqClient, GroqConfigError, get_groq_client
 from app.core.logging_config import get_logger
 from app.core.prompts import build_calendar_prompt, build_repair_prompt
 from app.database.repository import CalendarRepository
@@ -44,15 +44,19 @@ class CalendarNotFoundError(CalendarServiceError):
 class ContentCalendarService:
     """Orchestrates calendar generation, validation, and persistence."""
 
-    def __init__(self, repository: CalendarRepository, gemini_client: GeminiClient | None = None) -> None:
+    def __init__(
+        self,
+        repository: CalendarRepository,
+        groq_client: GroqClient | None = None,
+    ) -> None:
         self.repository = repository
-        self.gemini_client = gemini_client or get_gemini_client()
+        self.groq_client = groq_client or get_groq_client()
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
     def generate_calendar(self, request: CalendarGenerateRequest) -> GenerateCalendarResult:
-        """Generate a calendar via Gemini, validate it, and persist it."""
+        """Generate a calendar via Groq, validate it, and persist it."""
         allowed_dates = self._compute_posting_dates(
             request.start_date, request.end_date, request.posting_frequency
         )
@@ -62,7 +66,7 @@ class ContentCalendarService:
         payload = request.to_prompt_payload()
         prompt = build_calendar_prompt(payload, [d.isoformat() for d in allowed_dates])
 
-        raw_text = self._call_gemini(prompt)
+        raw_text = self._call_groq(prompt)
         calendar_response = self._parse_and_validate(
             raw_text=raw_text,
             request=request,
@@ -131,14 +135,14 @@ class ContentCalendarService:
         )
 
     # ------------------------------------------------------------------
-    # Gemini interaction
+    # Groq interaction
     # ------------------------------------------------------------------
-    def _call_gemini(self, prompt: str) -> str:
+    def _call_groq(self, prompt: str) -> str:
         try:
-            return self.gemini_client.generate_text(prompt)
-        except GeminiConfigError as exc:
+            return self.groq_client.generate_text(prompt)
+        except GroqConfigError as exc:
             raise CalendarGenerationError(str(exc)) from exc
-        except GeminiAPIError as exc:
+        except GroqAPIError as exc:
             raise CalendarGenerationError(str(exc)) from exc
 
     # ------------------------------------------------------------------
@@ -155,17 +159,17 @@ class ContentCalendarService:
         try:
             return self._parse_calendar_json(raw_text, request, allowed_dates)
         except CalendarValidationError as first_err:
-            logger.warning("First Gemini response validation failed: %s", first_err)
+            logger.warning("First Groq response validation failed: %s", first_err)
             # One retry with a repair prompt
             repair_prompt = build_repair_prompt(original_prompt, raw_text, str(first_err))
             try:
-                repaired_text = self._call_gemini(repair_prompt)
+                repaired_text = self._call_groq(repair_prompt)
             except CalendarGenerationError:
                 raise
             try:
                 return self._parse_calendar_json(repaired_text, request, allowed_dates)
             except CalendarValidationError as second_err:
-                logger.error("Gemini response invalid after retry: %s", second_err)
+                logger.error("Groq response invalid after retry: %s", second_err)
                 raise CalendarGenerationError(
                     "The AI returned an invalid calendar response after a retry. "
                     "Please try again with slightly different inputs."
@@ -179,7 +183,7 @@ class ContentCalendarService:
     ) -> CalendarResponse:
         data = self._extract_json(raw_text)
         if not isinstance(data, dict):
-            raise CalendarValidationError("Gemini response must be a JSON object.")
+            raise CalendarValidationError("Groq response must be a JSON object.")
 
         # Normalize: ensure required top-level keys exist
         data.setdefault("business_name", request.business_name)
@@ -188,7 +192,7 @@ class ContentCalendarService:
 
         calendar = data.get("calendar")
         if not isinstance(calendar, list):
-            raise CalendarValidationError("Gemini response must contain a 'calendar' list.")
+            raise CalendarValidationError("Groq response must contain a 'calendar' list.")
 
         # Basic per-entry normalization before pydantic
         normalized_entries: List[Dict[str, Any]] = []
@@ -236,7 +240,7 @@ class ContentCalendarService:
     def _extract_json(raw_text: str) -> Any:
         text = (raw_text or "").strip()
         if not text:
-            raise CalendarValidationError("Gemini returned an empty response.")
+            raise CalendarValidationError("Groq returned an empty response.")
 
         # Strip markdown fences if present
         fence_match = re.search(r"```(?:json)?\s*(.*?)```", text, flags=re.DOTALL | re.IGNORECASE)
@@ -257,9 +261,9 @@ class ContentCalendarService:
             try:
                 return json.loads(candidate)
             except json.JSONDecodeError as exc:
-                raise CalendarValidationError(f"Gemini response was not valid JSON: {exc.msg}.") from exc
+                raise CalendarValidationError(f"Groq response was not valid JSON: {exc.msg}.") from exc
 
-        raise CalendarValidationError("Gemini response was not valid JSON.")
+        raise CalendarValidationError("Groq response was not valid JSON.")
 
     def _validate_calendar_rules(
         self,

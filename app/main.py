@@ -42,7 +42,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title=settings.app_name,
-        description="Day 1: AI-powered Content Calendar Generator using FastAPI, Gemini, and MySQL.",
+        description="Day 1: AI-powered Content Calendar Generator using FastAPI, Groq, and MySQL.",
         version="0.1.0",
         lifespan=lifespan,
     )
@@ -65,16 +65,16 @@ def create_app() -> FastAPI:
     @app.get("/health", tags=["system"])
     def health_check():
         db_ok, db_status = check_db_connection()
-        gemini_configured = bool(settings.gemini_api_key.strip())
+        groq_configured = bool(settings.groq_api_key.strip())
         overall = "ok" if db_ok else "degraded"
         return {
             "status": overall,
             "app": settings.app_name,
             "environment": settings.app_env,
             "database": {"connected": db_ok, "status": db_status, "name": settings.db_name},
-            "gemini": {
-                "configured": gemini_configured,
-                "model": settings.gemini_model,
+            "groq": {
+                "configured": groq_configured,
+                "model": settings.groq_model,
             },
         }
 

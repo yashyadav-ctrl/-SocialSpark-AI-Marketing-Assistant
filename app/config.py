@@ -6,6 +6,8 @@ from typing import List
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.modules.content_calendar.schemas import SUPPORTED_PLATFORMS
+
 
 class Settings(BaseSettings):
     """Central application settings."""
@@ -22,9 +24,12 @@ class Settings(BaseSettings):
     app_env: str = Field(default="development", alias="APP_ENV")
     debug: bool = Field(default=True, alias="DEBUG")
 
-    # Gemini
-    gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
-    gemini_model: str = Field(default="gemini-2.0-flash", alias="GEMINI_MODEL")
+    # Groq Cloud
+    groq_api_key: str = Field(default="", alias="GROQ_API_KEY")
+    groq_model: str = Field(default="openai/gpt-oss-120b", alias="GROQ_MODEL")
+    groq_request_timeout_seconds: float = Field(
+        default=60.0, alias="GROQ_REQUEST_TIMEOUT_SECONDS", gt=0
+    )
 
     # Database
     db_host: str = Field(default="localhost", alias="DB_HOST")
@@ -34,7 +39,7 @@ class Settings(BaseSettings):
     db_name: str = Field(default="social_media_assistant_db", alias="DB_NAME")
 
     # Supported platforms
-    supported_platforms: List[str] = ["Instagram", "Facebook", "LinkedIn", "X (Twitter)"]
+    supported_platforms: List[str] = SUPPORTED_PLATFORMS
 
     @field_validator("db_port", mode="before")
     @classmethod

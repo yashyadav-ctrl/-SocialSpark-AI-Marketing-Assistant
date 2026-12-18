@@ -1,4 +1,4 @@
-﻿"""Prompt templates for Gemini-powered content calendar generation."""
+﻿"""Prompt templates for Groq-powered content calendar generation."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ def build_calendar_prompt(payload: Dict[str, Any], allowed_dates: list[str]) -> 
         allowed_dates: The exact posting dates (YYYY-MM-DD) that must be used.
 
     Returns:
-        A prompt string instructing Gemini to return JSON only.
+        A prompt string instructing Groq to return JSON only.
     """
     # Safely embed user-provided values as JSON strings to reduce prompt injection risk
     # and preserve exact content.

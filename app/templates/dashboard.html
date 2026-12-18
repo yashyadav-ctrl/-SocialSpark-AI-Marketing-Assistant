@@ -6,7 +6,7 @@
   <div>
     <p class="page-eyebrow"><i class="bi bi-stars"></i> AI-Powered Marketing Workspace</p>
     <h1 class="page-title">Plan smarter. Create better. Grow faster.</h1>
-    <p class="page-subtitle">Generate a tailored social media content calendar powered by Gemini AI, built around your business goals.</p>
+    <p class="page-subtitle">Generate a tailored social media content calendar powered by Groq AI, built around your business goals.</p>
   </div>
   <div class="page-header-meta">
     <span class="meta-badge"><i class="bi bi-lightning-charge-fill"></i> Day 1: Content Calendar</span>
@@ -192,8 +192,8 @@
       <div class="tips-note">
         <div class="tips-note-icon"><i class="bi bi-info-circle"></i></div>
         <div>
-          <strong>Powered by Gemini</strong>
-          <p>Each calendar is generated in real time by Google Gemini based on your inputs and saved to your MySQL database.</p>
+          <strong>Powered by Groq</strong>
+          <p>Each calendar is generated in real time by Groq Cloud based on your inputs and saved to your MySQL database.</p>
         </div>
       </div>
     </div>
@@ -376,18 +376,34 @@
     resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
+  function getFormValue(name) {
+    // Use the form field name as the source of truth so the JSON key always
+    // matches the backend Pydantic field, even if an element id changes.
+    const field = form.elements.namedItem(name);
+    return field ? String(field.value || '').trim() : '';
+  }
+
+  function normalizePlatform(value) {
+    // Keep the dropdown and API on one canonical value for X.
+    const normalized = String(value || '').trim().toLowerCase();
+    if (normalized === 'twitter' || normalized === 'x (twitter)' || normalized === 'x.com') {
+      return 'X';
+    }
+    return String(value || '').trim();
+  }
+
   function collectPayload() {
     return {
-      business_name: document.getElementById('business_name').value.trim(),
-      business_description: document.getElementById('business_description').value.trim(),
-      target_audience: document.getElementById('target_audience').value.trim(),
-      platform: document.getElementById('platform').value,
-      marketing_goal: document.getElementById('marketing_goal').value.trim(),
-      start_date: document.getElementById('start_date').value,
-      end_date: document.getElementById('end_date').value,
-      posting_frequency: parseInt(document.getElementById('posting_frequency').value, 10),
-      brand_tone: document.getElementById('brand_tone').value,
-      special_focus: document.getElementById('special_focus').value.trim() || null
+      business_name: getFormValue('business_name'),
+      business_description: getFormValue('business_description'),
+      target_audience: getFormValue('target_audience'),
+      platform: normalizePlatform(getFormValue('platform')),
+      marketing_goal: getFormValue('marketing_goal'),
+      start_date: getFormValue('start_date'),
+      end_date: getFormValue('end_date'),
+      posting_frequency: parseInt(getFormValue('posting_frequency'), 10),
+      brand_tone: getFormValue('brand_tone'),
+      special_focus: getFormValue('special_focus') || null
     };
   }
 
